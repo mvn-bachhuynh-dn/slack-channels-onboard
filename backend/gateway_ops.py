@@ -508,24 +508,27 @@ def read_roles() -> dict:
     return core.normalize_roles(json.loads(path.read_text(encoding="utf-8")))
 
 
-def _write_roles_sync(roles: dict) -> None:
+def _atomic_write_json(path: Path, doc: dict, prefix: str) -> None:
     import contextlib
     import os
     import tempfile
 
-    path = roles_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=".channel-roles.", dir=str(path.parent))
+    fd, tmp = tempfile.mkstemp(prefix=prefix, dir=str(path.parent))
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(core.normalize_roles(roles), fh, indent=2, ensure_ascii=False)
+            json.dump(doc, fh, indent=2, ensure_ascii=False)
             fh.write("\n")
         os.chmod(tmp, 0o600)
-        os.replace(tmp, path)  # atomic: the gate never reads a half-written file
+        os.replace(tmp, path)  # atomic: a reader never sees a half-written file
     except BaseException:
         with contextlib.suppress(OSError):
             os.unlink(tmp)
         raise
+
+
+def _write_roles_sync(roles: dict) -> None:
+    _atomic_write_json(roles_path(), core.normalize_roles(roles), ".channel-roles.")
 
 
 def _audit(operation: str, resources: str) -> None:
@@ -852,6 +855,101 @@ async def update_programs(channel_id: str, progs: Any) -> dict:
     got = (new["channels"].get(channel_id) or {}).get("programs", [])
     _audit("programs_update", f"channel={channel_id} programs={','.join(got) or '-'}")
     return {"channel_id": channel_id, "programs": got}
+
+
+# ------------------------------------------------------------ auto-continue
+
+_AUTOCONTINUE_LOCK = asyncio.Lock()
+
+
+def autocontinue_path() -> Path:
+    """``<data home>/channel-autocontinue.json``: the per-channel policy the
+    stall-watch cron reads on every run (same home formula as ``roles_path``)."""
+    import os
+
+    home = os.environ.get("KIROCREW_HOME") or str(Path.home() / ".kiro" / "crew")
+    return Path(home) / "channel-autocontinue.json"
+
+
+def read_autocontinue() -> dict:
+    """The policy document; missing file -> empty (every channel on defaults).
+    Unreadable/invalid JSON RAISES, so a corrupt file is never silently overwritten."""
+    path = autocontinue_path()
+    if not path.exists():
+        return {"channels": {}}
+    return core.normalize_autocontinue_doc(json.loads(path.read_text(encoding="utf-8")))
+
+
+def _write_autocontinue_sync(doc: dict) -> None:
+    _atomic_write_json(autocontinue_path(), core.normalize_autocontinue_doc(doc), ".channel-autocontinue.")
+
+
+async def update_autocontinue(channel_id: str, fields: Any) -> dict:
+    """Merge *fields* into one onboarded channel's auto-continue policy."""
+    cfg = config_dict()
+    if channel_id not in ((cfg.get("slack", {}) or {}).get("channels", {}) or {}):
+        raise ValueError(f"channel {channel_id} is not onboarded")
+    async with _AUTOCONTINUE_LOCK:
+        new = core.set_autocontinue(await asyncio.to_thread(read_autocontinue), channel_id, fields)
+        await asyncio.to_thread(_write_autocontinue_sync, new)
+    got = core.autocontinue_for(new, channel_id)
+    _audit("autocontinue_update", f"channel={channel_id} " + " ".join(f"{k}={got[k]}" for k in sorted(got)))
+    logger.info("slack-channels-onboard: %s autocontinue=%s", channel_id, got)
+    return {"channel_id": channel_id, "autocontinue": got}
+
+
+def _is_legacy_stall_job(job: Any) -> bool:
+    return (
+        str(getattr(job, "name", "")) == core.LEGACY_STALL_JOB_NAME
+        and not getattr(job, "created_by", "")
+        and str(getattr(job, "script", "")).split(":")[0].endswith("stall_watch.py")
+    )
+
+
+async def ensure_stall_watch(ctx: Any) -> str:
+    """Make sure exactly ONE stall-watch cron job exists, owned by this app.
+
+    The old ``Stall watch (chạy khô)`` job is a person-owned job that runs a script
+    outside this repository. The app SDK can neither edit nor remove a job it does not
+    own, and ``update_job`` cannot repoint a script, so the legacy job is adopted by
+    replacing it: the app-owned job is created first, then the legacy one is removed
+    through the cron service the SDK wraps (same schedule). If the service cannot be
+    reached nothing is created or removed, so two detectors never
+    write ``resume-requests.json`` at once. Returns what happened.
+    """
+    cron = getattr(ctx, "cron", None)
+    if cron is None:
+        return "no cron permission"
+    service = getattr(cron, "_cron", None)
+    lister = getattr(service, "list_jobs", None)
+    if lister is None or not hasattr(service, "remove_job_async"):
+        # Cannot see (or remove) a person-owned job: creating ours could run two
+        # detectors at once, so leave everything as it is.
+        return "cron service unreachable, left as is"
+    legacy = [j for j in lister(include_disabled=True) if _is_legacy_stall_job(j)]
+    owned = [j for j in cron.list_jobs() if str(j.name) == core.STALL_JOB_NAME]
+    every = core.STALL_EVERY_SECS
+    for job in legacy:
+        secs = getattr(getattr(job, "schedule", None), "every_secs", None)
+        if isinstance(secs, int) and not isinstance(secs, bool) and secs > 0:
+            every = secs
+    created = None
+    if not owned:
+        created = await cron.add_job_if_absent_async(
+            core.STALL_JOB_NAME,
+            "",
+            every_secs=every,
+            script=core.STALL_SCRIPT,
+            persistent_session=False,
+            silent=True,
+        )
+    removed = 0
+    for job in legacy:
+        if await service.remove_job_async(job.id, actor="app:slack-channels-onboard", source="app"):
+            removed += 1
+    if removed:
+        _audit("stall_watch_adopt", f"legacy_removed={removed}")
+    return "adopted" if removed else ("created" if created is not None else "present")
 
 
 # Claude Code auto-allows Read/Grep/Glob inside the session cwd WITHOUT asking,

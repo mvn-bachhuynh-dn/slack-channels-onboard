@@ -95,6 +95,34 @@ controls, and the page says why. Upstream ships the field in Kiro Crew 0.12.0
 - Whether an unusable pin is refused (with the reason posted in the thread) or
   falls back to kiro-cli is the gateway's behaviour; the page says which.
 
+## Auto-continue
+
+A thread whose agent stopped can be nudged with one `[auto-resume]` message. Each
+channel has its own policy (defaults in brackets): `enabled` (on), the situations
+`stall` (on), `pipeline` (on) and `choice` (off), `idle_minutes` (25, 5 to 240) and
+`daily_cap` (3, 1 to 10 nudges per thread per day). It is stored in
+`channel-autocontinue.json` in the Kiro Crew data home and read on every run, so a
+change applies without a restart.
+
+- `stall`: the agent ended on a tool call, the user's message went unanswered, or the
+  agent said the work is unfinished and went quiet.
+- `pipeline`: the agent said it was waiting on CI, a pipeline, a deploy or a build and
+  asked nothing. The nudge asks it to read the live status, report and continue.
+- `choice`: the agent ended with a question or an `[OPTIONS: ...]` card and nobody
+  answered. The nudge asks it to take its recommended option, but never to decide
+  merge or production deploy, data deletion, spending, credentials or anything
+  irreversible: those stop and wait. A finished answer that merely closes with a
+  question counts as a choice, which is why it is off by default.
+- A backend failure (quota, login) is never nudged.
+
+The detector is `backend/stall_watch.py`, one zero-token cron job named `Stall watch`
+that the app registers at startup. On first start it replaces the older person-owned
+job `Stall watch (chạy khô)` (same schedule), so there is only ever one. The mode file
+`stall-watch.mode` in the data home still decides what happens: `dry` (also when the
+file is missing) only DMs the owner what it found; `resume` also queues the nudges in
+`resume-requests.json`. Sending them is done by the gateway side (patch Set AC), which
+keeps its own cooldown and limits and takes the text and daily cap from each request.
+
 ## How it writes
 
 The backend runs as in-gateway hooks (`backend.hooks`), not a separate process,

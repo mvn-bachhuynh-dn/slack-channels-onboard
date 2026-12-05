@@ -71,7 +71,9 @@ def normalize_settings(raw: Any) -> dict[str, Any]:
     return out
 
 
-def channel_rows(cfg: dict, bot_channels: list[dict]) -> list[dict]:
+def channel_rows(
+    cfg: dict, bot_channels: list[dict], autocontinue: Any = None
+) -> list[dict]:
     """One row per channel the bot is in or that has a binding.
 
     A row carries what the page shows and edits: the binding (agent, activation,
@@ -89,6 +91,7 @@ def channel_rows(cfg: dict, bot_channels: list[dict]) -> list[dict]:
             "name": names.get(cid, ""),
             "bot_member": cid in names,
             "configured": binding is not None,
+            "autocontinue": autocontinue_for(autocontinue, cid),
         }
         if binding is not None:
             agent_name = binding.get("agent", "")
@@ -249,6 +252,106 @@ def remove_binding(data: dict, channel_id: str) -> dict:
         raise ValueError(f"channel {channel_id} is not onboarded")
     del channels[channel_id]
     return data
+
+
+# ------------------------------------------------------------ auto-continue
+#
+# Per-channel policy for the stall-watch cron (``backend/stall_watch.py``), kept in
+# ``<data home>/channel-autocontinue.json`` as
+# ``{"channels": {"C…": {enabled, stall, pipeline, choice, idle_minutes, daily_cap}}}``.
+# An absent channel means the defaults. The cron re-reads the file on every run, so a
+# change from the page applies without a restart. ``stall_watch.py`` runs as a cron
+# script and cannot import this module, so it carries a copy of the defaults and the
+# clamps; a test keeps the two in step.
+
+AUTOCONTINUE_BOOLS = ("enabled", "stall", "pipeline", "choice")
+AUTOCONTINUE_INTS = {"idle_minutes": (5, 240), "daily_cap": (1, 10)}
+DEFAULT_AUTOCONTINUE: dict[str, Any] = {
+    "enabled": True,
+    "stall": True,
+    "pipeline": True,
+    "choice": False,
+    "idle_minutes": 25,
+    "daily_cap": 3,
+}
+
+
+def _is_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def normalize_autocontinue(raw: Any) -> dict[str, Any]:
+    """The six fields over the defaults, dropping anything invalid (never raises)."""
+    out = dict(DEFAULT_AUTOCONTINUE)
+    if not isinstance(raw, dict):
+        return out
+    for key in AUTOCONTINUE_BOOLS:
+        if isinstance(raw.get(key), bool):
+            out[key] = raw[key]
+    for key, (low, high) in AUTOCONTINUE_INTS.items():
+        if _is_int(raw.get(key)):
+            out[key] = max(low, min(raw[key], high))
+    return out
+
+
+def validate_autocontinue(raw: Any) -> dict[str, Any]:
+    """Validate an API request body. Raises ValueError on a bad type or unknown key.
+
+    Strict on types (bool for the toggles, int for the numbers, a bool is not an
+    int), lenient on range (integers are clamped). Returns only the keys given.
+    """
+    if not isinstance(raw, dict) or not raw:
+        raise ValueError("autocontinue must be a non-empty object")
+    unknown = sorted(set(raw) - set(DEFAULT_AUTOCONTINUE))
+    if unknown:
+        raise ValueError(f"unknown autocontinue field: {unknown[0]!r}")
+    out: dict[str, Any] = {}
+    for key, value in raw.items():
+        if key in AUTOCONTINUE_BOOLS:
+            if not isinstance(value, bool):
+                raise ValueError(f"autocontinue.{key} must be true or false")
+            out[key] = value
+        else:
+            low, high = AUTOCONTINUE_INTS[key]
+            if not _is_int(value):
+                raise ValueError(f"autocontinue.{key} must be an integer")
+            out[key] = max(low, min(value, high))
+    return out
+
+
+def normalize_autocontinue_doc(raw: Any) -> dict:
+    """Clean the whole document; a malformed channel entry is dropped (never raised)."""
+    out: dict = {"channels": {}}
+    chans = raw.get("channels") if isinstance(raw, dict) else None
+    if not isinstance(chans, dict):
+        return out
+    for cid, entry in chans.items():
+        if isinstance(cid, str) and _CHANNEL_ID_RE.match(cid) and isinstance(entry, dict):
+            out["channels"][cid] = normalize_autocontinue(entry)
+    return out
+
+
+def autocontinue_for(doc: Any, channel_id: str) -> dict[str, Any]:
+    """The policy of *channel_id*: its entry, or the defaults."""
+    chans = doc.get("channels") if isinstance(doc, dict) else None
+    entry = chans.get(channel_id) if isinstance(chans, dict) else None
+    return normalize_autocontinue(entry)
+
+
+def set_autocontinue(doc: Any, channel_id: str, fields: Any) -> dict:
+    """Return a NEW document with *fields* merged into *channel_id*'s policy."""
+    if not (isinstance(channel_id, str) and _CHANNEL_ID_RE.match(channel_id)):
+        raise ValueError(f"invalid channel id: {channel_id!r}")
+    clean = validate_autocontinue(fields)
+    new = normalize_autocontinue_doc(doc)
+    new["channels"][channel_id] = {**autocontinue_for(new, channel_id), **clean}
+    return new
+
+
+STALL_JOB_NAME = "Stall watch"
+LEGACY_STALL_JOB_NAME = "Stall watch (chạy khô)"
+STALL_SCRIPT = "backend/stall_watch.py:run"
+STALL_EVERY_SECS = 1800
 
 
 # ---------------------------------------------------- agent backend (slice 5)

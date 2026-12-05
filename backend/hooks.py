@@ -123,6 +123,11 @@ async def _loop(ctx: Any) -> None:
 
 async def on_startup(ctx: Any) -> None:
     global _task
+    try:
+        outcome = await gateway_ops.ensure_stall_watch(ctx)
+        logger.info("slack-channels-onboard: stall watch %s", outcome)
+    except Exception as exc:  # noqa: BLE001 - never keep the detector from starting
+        logger.warning("slack-channels-onboard: stall watch setup failed: %s", exc)
     if _task is not None and not _task.done():
         return
     _task = asyncio.get_running_loop().create_task(_loop(ctx), name="slack-channels-onboard-detector")
