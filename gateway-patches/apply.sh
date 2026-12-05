@@ -43,6 +43,8 @@ SETS=(
   x   # map an agent record name to its template for member essentials (#25187)
   y   # keep a code block whole when a long Slack answer is split
   z   # upload local images in a dashboard-mirrored Slack answer
+  aa  # survive a gateway restart: clear stuck Slack indicators, resume interrupted turns (needs the 0.10.0+ hook files; no-op on 0.9.0)
+  ac  # wake stalled threads from the app's resume-requests file (needs aa; no-op where aa is)
 )
 
 if [ "${1:-}" = "--only" ]; then
