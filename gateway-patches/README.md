@@ -21,7 +21,7 @@ Without the optional sets, the app hides their features and their routes refuse.
   may not match: that set stops with `CHECK ANCHORS`, writes nothing, and
   `apply.sh` stops there. They are not a supported Kiro Crew feature.
 - **A Kiro Crew update overwrites them.** Re-run `apply.sh` after every update.
-  A set that finds the fix already shipped upstream turns itself into a no-op.
+  A set that finds the fix already shipped upstream, or the feature's files absent from an older release, turns itself into a no-op.
 - The Slack approval buttons added by Set R/R3 are in Vietnamese
   (*Cho phép 1 lần*, *Cho phép cả lượt này*, *Luôn cho phép*, *Từ chối*), and
   so is Set T's notice to a non-owner who posts in an owner thread.
@@ -47,6 +47,8 @@ The app detects every feature at runtime, by the function the gateway exposes
 | (support) | X: a Slack thread linked to a crewmate's dashboard session no longer fails every turn with "Essential template '<name>': not found" | issue kirodotdev/KiroCrew#25187, fixed by #26119 in 0.12.0; needed up to 0.11.1 |
 | (support) | Y: a long answer split into several Slack posts closes and reopens a code block at the cut, so neither part loses its formatting | not reported upstream yet |
 | (support) | Z: local images in an answer mirrored from a linked dashboard session are uploaded to the thread, as the native Slack path does, instead of posted as `![…](/path)` text | not reported upstream yet |
+| (support) | AA: a gateway restart clears the stuck "Stop" spinner in Slack threads and resumes each interrupted turn or background job once (labelled `[auto-resume]`, through the normal intake gates); a turn that ends in an error is resumed once. Needs the hook files that 0.10.0 and later carry (applied in CI on 0.10.0 to 0.11.1, and on a 0.13.0 gateway); on 0.9.0 it prints "not applicable" and changes nothing | not reported upstream yet |
+| Auto-continue for stalled threads (`resume` mode) | AC (+ `sets/patch-src/kc_resume_requests.py`): polls the app's `resume-requests.json` and wakes each thread through AA. Reads the per-request `text`, `situation` and `cap` the app's auto-continue writes. **AA is its prerequisite** (AA runs first). No-op where AA is | not reported upstream yet |
 
 Every script's header explains what it changes, why, and how to roll it back.
 
