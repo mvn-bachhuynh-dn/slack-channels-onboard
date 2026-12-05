@@ -30,7 +30,20 @@ interface Row {
   workspace_dir?: string
   memory_store?: string
   acp_backend?: string | null
+  autocontinue?: AutoContinue
 }
+
+interface AutoContinue {
+  enabled: boolean
+  stall: boolean
+  pipeline: boolean
+  choice: boolean
+  idle_minutes: number
+  daily_cap: number
+}
+
+const AC_DEFAULTS: AutoContinue = { enabled: true, stall: true, pipeline: true, choice: false, idle_minutes: 25, daily_cap: 3 }
+const clampInt = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(v)))
 
 interface Settings {
   mode: 'auto' | 'notify' | 'off'
@@ -471,6 +484,91 @@ function MaintainersCard({ people, caps, onSaved, onError }: { people: People; c
   )
 }
 
+function AutoContinueRow({ row, onSaved, onError }: { row: Row; onSaved: (msg: string) => void; onError: (m: string) => void }) {
+  const api = useAppApi()
+  const [ac, setAc] = useState<AutoContinue>(row.autocontinue ?? AC_DEFAULTS)
+  const [idle, setIdle] = useState(String((row.autocontinue ?? AC_DEFAULTS).idle_minutes))
+  const [cap, setCap] = useState(String((row.autocontinue ?? AC_DEFAULTS).daily_cap))
+  const [busy, setBusy] = useState(false)
+  const name = row.name || row.id
+
+  const apply = (a: AutoContinue) => { setAc(a); setIdle(String(a.idle_minutes)); setCap(String(a.daily_cap)) }
+
+  // Optimistic: show the change at once, roll back to the last saved policy on failure.
+  const save = async (patch: Partial<AutoContinue>) => {
+    const prev = ac
+    apply({ ...ac, ...patch })
+    setBusy(true)
+    try {
+      const r = await api.put<{ channel_id: string; autocontinue: AutoContinue }>(`${BASE}/autocontinue`, { channel_id: row.id, autocontinue: patch })
+      apply(r.autocontinue)
+      onSaved(t.autoSaved(name))
+    } catch (e) {
+      apply(prev)
+      onError(String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const commitNum = (key: 'idle_minutes' | 'daily_cap', raw: string, lo: number, hi: number) => {
+    const n = Number(raw)
+    if (raw.trim() === '' || !Number.isFinite(n)) { apply(ac); return }
+    const v = clampInt(n, lo, hi)
+    if (v === ac[key]) { apply(ac); return }
+    void save({ [key]: v })
+  }
+
+  const sit: [keyof AutoContinue, string][] = [['stall', t.autoStall], ['pipeline', t.autoPipeline], ['choice', t.autoChoice]]
+
+  return (
+    <div className="border-t border-[var(--border)] py-2" data-testid={`auto-${row.id}`}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="min-w-[180px] font-medium">#{name}</div>
+        <Toggle checked={ac.enabled} onChange={(v) => { if (!busy) void save({ enabled: v }) }} label={t.autoMasterAria(name)} />
+        {ac.enabled && (
+          <>
+            {sit.map(([k, text]) => (
+              <label key={k} className="inline-flex items-center gap-1 text-sm">
+                <input type="checkbox" checked={ac[k] as boolean} disabled={busy} onChange={(e) => { void save({ [k]: e.target.checked }) }} />
+                {text}
+              </label>
+            ))}
+            <label className="inline-flex items-center gap-1 text-sm">
+              {t.autoIdle}
+              <Input type="number" min={5} max={240} className="w-[80px]" aria-label={t.autoIdleAria(name)} value={idle} disabled={busy}
+                onChange={(e) => setIdle(e.target.value)} onBlur={() => commitNum('idle_minutes', idle, 5, 240)}
+                onKeyDown={(e) => { if (e.key === 'Enter') commitNum('idle_minutes', idle, 5, 240) }} />
+            </label>
+            <label className="inline-flex items-center gap-1 text-sm">
+              {t.autoCap}
+              <Input type="number" min={1} max={10} className="w-[70px]" aria-label={t.autoCapAria(name)} value={cap} disabled={busy}
+                onChange={(e) => setCap(e.target.value)} onBlur={() => commitNum('daily_cap', cap, 1, 10)}
+                onKeyDown={(e) => { if (e.key === 'Enter') commitNum('daily_cap', cap, 1, 10) }} />
+            </label>
+          </>
+        )}
+      </div>
+      {ac.enabled && ac.choice && <p className="text-xs text-warn mt-1" role="note">{t.autoChoiceWarn}</p>}
+    </div>
+  )
+}
+
+function AutoContinueCard({ rows, onSaved, onError }: { rows: Row[]; onSaved: (msg: string) => void; onError: (m: string) => void }) {
+  if (rows.length === 0) return null
+  return (
+    <Card>
+      <CardTitle>{t.autoTitle}</CardTitle>
+      <ul className="text-xs text-muted mb-2 list-disc pl-5 space-y-0.5">
+        {t.autoHelp.map((x) => <li key={x}>{x}</li>)}
+      </ul>
+      <div className="text-sm">
+        {rows.map((r) => <AutoContinueRow key={r.id} row={r} onSaved={onSaved} onError={onError} />)}
+      </div>
+    </Card>
+  )
+}
+
 function SettingsCard({ settings, onSaved, onError }: { settings: Settings; onSaved: () => void; onError: (m: string) => void }) {
   const api = useAppApi()
   const [s, setS] = useState<Settings>(settings)
@@ -586,6 +684,8 @@ export default function SlackChannelsOnboard() {
             </tbody>
           </table>
         </Card>
+
+        <AutoContinueCard rows={configured} onSaved={setNotice} onError={setError} />
 
         {people && !caps.any && (
           <Card>

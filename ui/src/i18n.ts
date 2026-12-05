@@ -119,6 +119,23 @@ const en = {
   pollSecs: 'Poll interval (seconds, 60–3600)',
   saveSettings: 'Save settings',
   modeHelp: 'auto: create the agent as soon as the bot joins a new channel, then DM you. notify: DM only. off: no background polling.',
+  // auto-continue
+  autoTitle: 'Auto-continue',
+  autoHelp: [
+    'When a thread goes quiet, the bot sends one "[auto-resume]" message so the agent carries on. Applies at the next detector run, no restart.',
+    'Never resumed: backend errors. Per channel, at most the daily limit of nudges, one per hour per thread.',
+  ],
+  autoMasterAria: (c: string) => `Auto-continue in #${c}`,
+  autoStall: 'Stalled',
+  autoPipeline: 'Waiting on pipeline',
+  autoChoice: 'Waiting for your choice',
+  autoChoiceWarn:
+    'The agent then picks the recommended option on its own. Never for merge, deploy to production, deleting data, money, credentials or anything irreversible: it stops and waits.',
+  autoIdle: 'Idle (min)',
+  autoIdleAria: (c: string) => `Minutes of silence before auto-continue in #${c} (5–240)`,
+  autoCap: 'Daily limit',
+  autoCapAria: (c: string) => `Auto-continues per thread per day in #${c} (1–10)`,
+  autoSaved: (c: string) => `Auto-continue of #${c} saved, applies at the next detector run.`,
 }
 
 type Strings = typeof en
@@ -230,6 +247,22 @@ const vi: Partial<Strings> = {
   pollSecs: 'Chu kỳ quét (giây, 60–3600)',
   saveSettings: 'Lưu cài đặt',
   modeHelp: 'auto: tự tạo agent khi bot được thêm vào channel mới rồi DM cho bạn. notify: chỉ DM báo. off: tắt quét nền.',
+  autoTitle: 'Tự tiếp tục',
+  autoHelp: [
+    'Khi một thread im lặng, bot gửi một tin "[auto-resume]" để agent làm tiếp. Áp dụng ở lần quét kế tiếp, không cần restart.',
+    'Không bao giờ tự tiếp tục khi backend lỗi. Mỗi channel có giới hạn số lần mỗi ngày, mỗi thread tối đa một lần mỗi giờ.',
+  ],
+  autoMasterAria: (c) => `Tự tiếp tục ở #${c}`,
+  autoStall: 'Bị đứng',
+  autoPipeline: 'Đang chờ pipeline',
+  autoChoice: 'Đang chờ bạn chọn',
+  autoChoiceWarn:
+    'Khi bật, agent tự chọn phương án được khuyến nghị. Không bao giờ áp dụng cho merge, deploy production, xoá dữ liệu, tiền, thông tin xác thực hay việc không thể hoàn tác: các trường hợp đó nó dừng và chờ.',
+  autoIdle: 'Im lặng (phút)',
+  autoIdleAria: (c) => `Số phút im lặng trước khi tự tiếp tục ở #${c} (5–240)`,
+  autoCap: 'Giới hạn mỗi ngày',
+  autoCapAria: (c) => `Số lần tự tiếp tục mỗi thread mỗi ngày ở #${c} (1–10)`,
+  autoSaved: (c) => `Đã lưu tự tiếp tục của #${c}, áp dụng ở lần quét kế tiếp.`,
 }
 
 function pickLang(): 'vi' | 'en' {

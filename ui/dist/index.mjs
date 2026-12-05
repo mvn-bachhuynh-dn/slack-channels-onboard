@@ -1,8 +1,8 @@
-import { jsxs as c, Fragment as F, jsx as n } from "react/jsx-runtime";
-import { useAppApi as S } from "@kirocrew/app-sdk";
-import { PageHeader as G, Btn as _, Card as N, StatCard as I, CardTitle as $, EmptyState as j, Badge as H, Input as A, Toggle as M } from "@kirocrew/app-sdk/ui";
-import { useState as f, useCallback as q, useEffect as B } from "react";
-const E = {
+import { jsxs as o, Fragment as X, jsx as n } from "react/jsx-runtime";
+import { useAppApi as M } from "@kirocrew/app-sdk";
+import { PageHeader as G, Btn as _, Card as S, StatCard as H, CardTitle as I, EmptyState as j, Badge as E, Input as A, Toggle as T } from "@kirocrew/app-sdk/ui";
+import { useState as f, useCallback as V, useEffect as q } from "react";
+const U = {
   subtitle: "One agent, workspace and private memory per Slack channel",
   refresh: "Refresh",
   saving: "Saving…",
@@ -19,7 +19,7 @@ const E = {
   pendingTitle: "Waiting for onboarding",
   pendingEmptyTitle: "No channel is waiting",
   pendingEmptySub: "Add the bot to a new channel and it shows up here.",
-  pendingPlan: (e, t, d) => `→ agent ${e}, workspace ${t}/${e}, ${d ? "private memory" : "shared memory"}`,
+  pendingPlan: (e, i, d) => `→ agent ${e}, workspace ${i}/${e}, ${d ? "private memory" : "shared memory"}`,
   configuredTitle: "Configured channels",
   openHelp: "Open: every member of the channel (not guests, not people from another workspace) may talk to the bot in that channel, read-only, even when they are not in the Members list.",
   colChannel: "Channel",
@@ -33,14 +33,14 @@ const E = {
   backendMissing: " (not installed)",
   backendUnusable: " (unusable)",
   backendAria: (e) => `Backend of agent ${e}`,
-  backendConfirm: (e, t, d) => [
-    `Switch agent ${e} to the ${t} backend?`,
+  backendConfirm: (e, i, d) => [
+    `Switch agent ${e} to the ${i} backend?`,
     "Applies to new threads only; a running thread keeps its backend.",
     "Every channel bound to this agent switches with it.",
     ...d ? ["This channel has maintainers: their rules are tested most on Claude."] : []
   ].join(`
 `),
-  backendSaved: (e, t, d) => `Agent ${e} → ${t}. Applies to new threads${d ? `; ${d} other channel(s) sharing this agent switched too` : ""}.`,
+  backendSaved: (e, i, d) => `Agent ${e} → ${i}. Applies to new threads${d ? `; ${d} other channel(s) sharing this agent switched too` : ""}.`,
   backendHelp: (e) => e ? "Agent backend: the harness the channel's agent runs on, for new threads. A backend that is not installed or is blocked makes the bot refuse and say why in the thread; it never falls back to Kiro CLI." : "Agent backend: the harness the channel's agent runs on, for new threads. On this gateway a backend that cannot run falls back to Kiro CLI.",
   botLeft: "bot is no longer in the channel",
   unbind: "Unbind",
@@ -82,7 +82,7 @@ const E = {
   noWorkspace: "(no workspace yet)",
   noMaintainer: "No maintainer",
   removeMaintainer: (e) => `Remove maintainer ${e}`,
-  rulesSummary: (e, t, d) => `${e} commands · ${t} programs ${d ? "▴" : "▾"}`,
+  rulesSummary: (e, i, d) => `${e} commands · ${i} programs ${d ? "▴" : "▾"}`,
   addMaintainerLabel: (e) => `Add a maintainer to #${e}`,
   addMaintainer: "Add maintainer…",
   noMoreMembers: "No member left",
@@ -108,8 +108,24 @@ const E = {
   repoWatchSecs: "Repository check interval (seconds)",
   pollSecs: "Poll interval (seconds, 60–3600)",
   saveSettings: "Save settings",
-  modeHelp: "auto: create the agent as soon as the bot joins a new channel, then DM you. notify: DM only. off: no background polling."
-}, V = {
+  modeHelp: "auto: create the agent as soon as the bot joins a new channel, then DM you. notify: DM only. off: no background polling.",
+  // auto-continue
+  autoTitle: "Auto-continue",
+  autoHelp: [
+    'When a thread goes quiet, the bot sends one "[auto-resume]" message so the agent carries on. Applies at the next detector run, no restart.',
+    "Never resumed: backend errors. Per channel, at most the daily limit of nudges, one per hour per thread."
+  ],
+  autoMasterAria: (e) => `Auto-continue in #${e}`,
+  autoStall: "Stalled",
+  autoPipeline: "Waiting on pipeline",
+  autoChoice: "Waiting for your choice",
+  autoChoiceWarn: "The agent then picks the recommended option on its own. Never for merge, deploy to production, deleting data, money, credentials or anything irreversible: it stops and waits.",
+  autoIdle: "Idle (min)",
+  autoIdleAria: (e) => `Minutes of silence before auto-continue in #${e} (5–240)`,
+  autoCap: "Daily limit",
+  autoCapAria: (e) => `Auto-continues per thread per day in #${e} (1–10)`,
+  autoSaved: (e) => `Auto-continue of #${e} saved, applies at the next detector run.`
+}, z = {
   subtitle: "Mỗi Slack channel một agent, workspace và memory riêng",
   refresh: "Làm mới",
   saving: "Đang lưu…",
@@ -126,7 +142,7 @@ const E = {
   pendingTitle: "Chờ onboard",
   pendingEmptyTitle: "Không có channel nào đang chờ",
   pendingEmptySub: "Thêm bot vào một channel mới để nó xuất hiện ở đây.",
-  pendingPlan: (e, t, d) => `→ agent ${e}, workspace ${t}/${e}, ${d ? "memory riêng" : "memory chung"}`,
+  pendingPlan: (e, i, d) => `→ agent ${e}, workspace ${i}/${e}, ${d ? "memory riêng" : "memory chung"}`,
   configuredTitle: "Channel đã cấu hình",
   openHelp: "Mở: mọi thành viên của channel (không gồm guest và người ngoài workspace) chat được với bot ở channel đó, quyền chỉ đọc, kể cả khi không có trong danh sách Member.",
   colOpen: "Mở",
@@ -135,14 +151,14 @@ const E = {
   backendMissing: " (chưa cài)",
   backendUnusable: " (không dùng được)",
   backendAria: (e) => `Backend của agent ${e}`,
-  backendConfirm: (e, t, d) => [
-    `Chuyển agent ${e} sang backend ${t}?`,
+  backendConfirm: (e, i, d) => [
+    `Chuyển agent ${e} sang backend ${i}?`,
     "Chỉ áp dụng cho thread mới; thread đang chạy giữ backend cũ.",
     "Mọi channel dùng chung agent này đều đổi theo.",
     ...d ? ["Channel này có maintainer: rule của maintainer mới được kiểm thử kỹ trên Claude."] : []
   ].join(`
 `),
-  backendSaved: (e, t, d) => `Agent ${e} → ${t}. Áp dụng cho thread mới${d ? `; đổi luôn ${d} channel khác dùng chung agent này` : ""}.`,
+  backendSaved: (e, i, d) => `Agent ${e} → ${i}. Áp dụng cho thread mới${d ? `; đổi luôn ${d} channel khác dùng chung agent này` : ""}.`,
   backendHelp: (e) => e ? "Agent backend: harness mà agent của channel chạy trên, áp dụng cho thread mới. Backend chưa cài hoặc bị chặn thì bot từ chối chạy và báo lý do trong thread, không tự chuyển sang Kiro CLI." : "Agent backend: harness mà agent của channel chạy trên, áp dụng cho thread mới. Trên gateway này, backend không chạy được sẽ tự chuyển sang Kiro CLI.",
   botLeft: "bot không còn trong channel",
   unbind: "Gỡ",
@@ -182,7 +198,7 @@ const E = {
   noWorkspace: "(chưa có workspace)",
   noMaintainer: "Chưa có maintainer",
   removeMaintainer: (e) => `Gỡ maintainer ${e}`,
-  rulesSummary: (e, t, d) => `${e} lệnh · ${t} chương trình ${d ? "▴" : "▾"}`,
+  rulesSummary: (e, i, d) => `${e} lệnh · ${i} chương trình ${d ? "▴" : "▾"}`,
   addMaintainerLabel: (e) => `Thêm maintainer cho #${e}`,
   addMaintainer: "Thêm maintainer…",
   noMoreMembers: "Không còn member",
@@ -207,471 +223,582 @@ const E = {
   repoWatchSecs: "Chu kỳ kiểm tra repo (giây)",
   pollSecs: "Chu kỳ quét (giây, 60–3600)",
   saveSettings: "Lưu cài đặt",
-  modeHelp: "auto: tự tạo agent khi bot được thêm vào channel mới rồi DM cho bạn. notify: chỉ DM báo. off: tắt quét nền."
+  modeHelp: "auto: tự tạo agent khi bot được thêm vào channel mới rồi DM cho bạn. notify: chỉ DM báo. off: tắt quét nền.",
+  autoTitle: "Tự tiếp tục",
+  autoHelp: [
+    'Khi một thread im lặng, bot gửi một tin "[auto-resume]" để agent làm tiếp. Áp dụng ở lần quét kế tiếp, không cần restart.',
+    "Không bao giờ tự tiếp tục khi backend lỗi. Mỗi channel có giới hạn số lần mỗi ngày, mỗi thread tối đa một lần mỗi giờ."
+  ],
+  autoMasterAria: (e) => `Tự tiếp tục ở #${e}`,
+  autoStall: "Bị đứng",
+  autoPipeline: "Đang chờ pipeline",
+  autoChoice: "Đang chờ bạn chọn",
+  autoChoiceWarn: "Khi bật, agent tự chọn phương án được khuyến nghị. Không bao giờ áp dụng cho merge, deploy production, xoá dữ liệu, tiền, thông tin xác thực hay việc không thể hoàn tác: các trường hợp đó nó dừng và chờ.",
+  autoIdle: "Im lặng (phút)",
+  autoIdleAria: (e) => `Số phút im lặng trước khi tự tiếp tục ở #${e} (5–240)`,
+  autoCap: "Giới hạn mỗi ngày",
+  autoCapAria: (e) => `Số lần tự tiếp tục mỗi thread mỗi ngày ở #${e} (1–10)`,
+  autoSaved: (e) => `Đã lưu tự tiếp tục của #${e}, áp dụng ở lần quét kế tiếp.`
 };
-function z() {
-  return [document.documentElement.lang, ...navigator.languages || [], navigator.language].some((t) => (t || "").toLowerCase().startsWith("vi")) ? "vi" : "en";
+function Y() {
+  return [document.documentElement.lang, ...navigator.languages || [], navigator.language].some((i) => (i || "").toLowerCase().startsWith("vi")) ? "vi" : "en";
 }
-const a = z() === "vi" ? { ...E, ...V } : E, w = "/api/apps/slack-channels-onboard", R = "https://github.com/mvn-bachhuynh-dn/slack-channels-onboard/blob/main/gateway-patches/README.md", W = ["mention", "always", "observe", "review", "off"];
-function D({ value: e, options: t, onChange: d, label: s }) {
+const a = Y() === "vi" ? { ...U, ...z } : U, x = "/api/apps/slack-channels-onboard", K = "https://github.com/mvn-bachhuynh-dn/slack-channels-onboard/blob/main/gateway-patches/README.md", F = ["mention", "always", "observe", "review", "off"], W = { enabled: !0, stall: !0, pipeline: !0, choice: !1, idle_minutes: 25, daily_cap: 3 }, J = (e, i, d) => Math.min(d, Math.max(i, Math.round(e)));
+function R({ value: e, options: i, onChange: d, label: l }) {
   return /* @__PURE__ */ n(
     "select",
     {
-      "aria-label": s,
+      "aria-label": l,
       className: "bg-[var(--bg-input,transparent)] border border-[var(--border)] rounded px-2 py-1 text-sm",
       value: e,
-      onChange: (i) => d(i.target.value),
-      children: t.map((i) => /* @__PURE__ */ n("option", { value: i, children: i }, i))
+      onChange: (r) => d(r.target.value),
+      children: i.map((r) => /* @__PURE__ */ n("option", { value: r, children: r }, r))
     }
   );
 }
-const P = "__inherit__", O = (e) => e || "kiro";
-function Y({ row: e, backends: t, hasMaintainers: d, onSaved: s, onError: i }) {
-  const p = S(), [o, l] = f(!1), y = e.acp_backend ?? null, g = y === null || t.options.some((u) => u.id === y), v = a.backendInherit(O(t.default)), m = async (u) => {
-    const h = u === P ? null : u, k = h === null ? v : O(h), x = e.agent || "";
-    if (window.confirm(a.backendConfirm(x, k, d && h !== null && h !== "claude"))) {
-      l(!0);
+const D = "__inherit__", B = (e) => e || "kiro";
+function Q({ row: e, backends: i, hasMaintainers: d, onSaved: l, onError: r }) {
+  const g = M(), [c, s] = f(!1), b = e.acp_backend ?? null, u = b === null || i.options.some((p) => p.id === b), v = a.backendInherit(B(i.default)), m = async (p) => {
+    const h = p === D ? null : p, k = h === null ? v : B(h), w = e.agent || "";
+    if (window.confirm(a.backendConfirm(w, k, d && h !== null && h !== "claude"))) {
+      s(!0);
       try {
-        const b = await p.put(`${w}/backend`, { channel_id: e.id, acp_backend: h });
-        s(a.backendSaved(b.agent, k, b.channels.filter((r) => r !== e.id).length));
-      } catch (b) {
-        i(String(b));
+        const y = await g.put(`${x}/backend`, { channel_id: e.id, acp_backend: h });
+        l(a.backendSaved(y.agent, k, y.channels.filter((t) => t !== e.id).length));
+      } catch (y) {
+        r(String(y));
       } finally {
-        l(!1);
+        s(!1);
       }
     }
   };
-  return /* @__PURE__ */ c(
+  return /* @__PURE__ */ o(
     "select",
     {
       "aria-label": a.backendAria(e.agent || ""),
       className: "bg-[var(--bg-input,transparent)] border border-[var(--border)] rounded px-2 py-1 text-sm",
-      value: y === null ? P : y,
-      disabled: o || !e.agent,
-      onChange: (u) => {
-        m(u.target.value);
+      value: b === null ? D : b,
+      disabled: c || !e.agent,
+      onChange: (p) => {
+        m(p.target.value);
       },
       children: [
-        /* @__PURE__ */ n("option", { value: P, children: v }),
-        t.options.map((u) => /* @__PURE__ */ c("option", { value: u.id, disabled: u.installed === "missing", children: [
-          u.label,
-          u.installed === "missing" ? a.backendMissing : ""
-        ] }, u.id || "kiro")),
-        !g && y !== null && /* @__PURE__ */ c("option", { value: y, children: [
-          O(y),
+        /* @__PURE__ */ n("option", { value: D, children: v }),
+        i.options.map((p) => /* @__PURE__ */ o("option", { value: p.id, disabled: p.installed === "missing", children: [
+          p.label,
+          p.installed === "missing" ? a.backendMissing : ""
+        ] }, p.id || "kiro")),
+        !u && b !== null && /* @__PURE__ */ o("option", { value: b, children: [
+          B(b),
           a.backendUnusable
         ] })
       ]
     }
   );
 }
-function J({ row: e, open: t, canOpen: d, backends: s, hasMaintainers: i, onSaved: p, onNotice: o, onError: l }) {
-  const y = S(), [g, v] = f(e.workspace_dir || ""), [m, u] = f(e.activation || "mention"), [h, k] = f(e.thread_follow ?? !0), [x, b] = f(!1), r = g !== (e.workspace_dir || "") || m !== e.activation || h !== e.thread_follow, T = async () => {
-    b(!0);
+function Z({ row: e, open: i, canOpen: d, backends: l, hasMaintainers: r, onSaved: g, onNotice: c, onError: s }) {
+  const b = M(), [u, v] = f(e.workspace_dir || ""), [m, p] = f(e.activation || "mention"), [h, k] = f(e.thread_follow ?? !0), [w, y] = f(!1), t = u !== (e.workspace_dir || "") || m !== e.activation || h !== e.thread_follow, N = async () => {
+    y(!0);
     try {
-      await y.post(`${w}/reconfigure`, {
+      await b.post(`${x}/reconfigure`, {
         channel_id: e.id,
-        workspace_dir: g !== (e.workspace_dir || "") ? g : void 0,
+        workspace_dir: u !== (e.workspace_dir || "") ? u : void 0,
         activation: m !== e.activation ? m : void 0,
         thread_follow: h !== e.thread_follow ? h : void 0
-      }), p();
+      }), g();
     } catch (C) {
-      l(String(C));
+      s(String(C));
     } finally {
-      b(!1);
+      y(!1);
     }
-  }, U = async (C) => {
+  }, $ = async (C) => {
     if (!(C && !window.confirm(a.openConfirm(e.name || e.id)))) {
-      b(!0);
+      y(!0);
       try {
-        await y.put(`${w}/open`, { channel_id: e.id, open: C }), p();
-      } catch (K) {
-        l(String(K));
+        await b.put(`${x}/open`, { channel_id: e.id, open: C }), g();
+      } catch (L) {
+        s(String(L));
       } finally {
-        b(!1);
+        y(!1);
       }
     }
-  }, X = async () => {
+  }, O = async () => {
     if (window.confirm(a.unbindConfirm(e.name || e.id))) {
-      b(!0);
+      y(!0);
       try {
-        await y.post(`${w}/unbind`, { channel_id: e.id }), p();
+        await b.post(`${x}/unbind`, { channel_id: e.id }), g();
       } catch (C) {
-        l(String(C));
+        s(String(C));
       } finally {
-        b(!1);
+        y(!1);
       }
     }
   };
-  return /* @__PURE__ */ c("tr", { className: "border-t border-[var(--border)] align-top", "data-testid": `row-${e.id}`, children: [
-    /* @__PURE__ */ c("td", { className: "py-2 pr-3", children: [
-      /* @__PURE__ */ c("div", { className: "font-medium", children: [
+  return /* @__PURE__ */ o("tr", { className: "border-t border-[var(--border)] align-top", "data-testid": `row-${e.id}`, children: [
+    /* @__PURE__ */ o("td", { className: "py-2 pr-3", children: [
+      /* @__PURE__ */ o("div", { className: "font-medium", children: [
         "#",
         e.name || e.id
       ] }),
       /* @__PURE__ */ n("div", { className: "text-xs text-muted", children: e.id }),
-      !e.bot_member && /* @__PURE__ */ c("div", { className: "mt-1 flex items-center gap-2", children: [
-        /* @__PURE__ */ n(H, { variant: "warn", children: a.botLeft }),
-        /* @__PURE__ */ n(_, { danger: !0, disabled: x, onClick: X, children: a.unbind })
+      !e.bot_member && /* @__PURE__ */ o("div", { className: "mt-1 flex items-center gap-2", children: [
+        /* @__PURE__ */ n(E, { variant: "warn", children: a.botLeft }),
+        /* @__PURE__ */ n(_, { danger: !0, disabled: w, onClick: O, children: a.unbind })
       ] })
     ] }),
-    /* @__PURE__ */ c("td", { className: "py-2 pr-3", children: [
+    /* @__PURE__ */ o("td", { className: "py-2 pr-3", children: [
       /* @__PURE__ */ n("div", { className: "font-mono text-sm whitespace-nowrap", children: e.agent || a.defaultAgent }),
-      /* @__PURE__ */ c("div", { className: "text-xs text-muted", children: [
+      /* @__PURE__ */ o("div", { className: "text-xs text-muted", children: [
         "memory: ",
         e.memory_store || "—"
       ] })
     ] }),
-    (s == null ? void 0 : s.supported) && /* @__PURE__ */ n("td", { className: "py-2 pr-3", children: /* @__PURE__ */ n(Y, { row: e, backends: s, hasMaintainers: i, onSaved: o, onError: l }) }),
-    /* @__PURE__ */ n("td", { className: "py-2 pr-3 w-[38%] min-w-[320px]", children: /* @__PURE__ */ n(A, { "aria-label": a.workspaceOf(e.name || e.id), title: g, className: "w-full font-mono text-xs", value: g, onChange: (C) => v(C.target.value), disabled: !e.agent }) }),
-    /* @__PURE__ */ n("td", { className: "py-2 pr-3", children: /* @__PURE__ */ n(D, { label: "Activation", value: m, options: W, onChange: u }) }),
-    /* @__PURE__ */ n("td", { className: "py-2 pr-3", children: /* @__PURE__ */ n(M, { checked: h, onChange: k, label: "thread_follow" }) }),
-    d && /* @__PURE__ */ n("td", { className: "py-2 pr-3", children: /* @__PURE__ */ n(M, { checked: t, onChange: (C) => {
-      U(C);
+    (l == null ? void 0 : l.supported) && /* @__PURE__ */ n("td", { className: "py-2 pr-3", children: /* @__PURE__ */ n(Q, { row: e, backends: l, hasMaintainers: r, onSaved: c, onError: s }) }),
+    /* @__PURE__ */ n("td", { className: "py-2 pr-3 w-[38%] min-w-[320px]", children: /* @__PURE__ */ n(A, { "aria-label": a.workspaceOf(e.name || e.id), title: u, className: "w-full font-mono text-xs", value: u, onChange: (C) => v(C.target.value), disabled: !e.agent }) }),
+    /* @__PURE__ */ n("td", { className: "py-2 pr-3", children: /* @__PURE__ */ n(R, { label: "Activation", value: m, options: F, onChange: p }) }),
+    /* @__PURE__ */ n("td", { className: "py-2 pr-3", children: /* @__PURE__ */ n(T, { checked: h, onChange: k, label: "thread_follow" }) }),
+    d && /* @__PURE__ */ n("td", { className: "py-2 pr-3", children: /* @__PURE__ */ n(T, { checked: i, onChange: (C) => {
+      $(C);
     }, label: a.openToggle(e.name || e.id) }) }),
-    /* @__PURE__ */ n("td", { className: "py-2 w-[72px]", children: r && /* @__PURE__ */ n(_, { primary: !0, disabled: x, onClick: T, children: x ? a.saving : a.save }) })
+    /* @__PURE__ */ n("td", { className: "py-2 w-[72px]", children: t && /* @__PURE__ */ n(_, { primary: !0, disabled: w, onClick: N, children: w ? a.saving : a.save }) })
   ] });
 }
-function Q({ row: e, settings: t, onDone: d, onError: s }) {
-  const i = S(), [p, o] = f(!1), l = async () => {
-    o(!0);
+function ee({ row: e, settings: i, onDone: d, onError: l }) {
+  const r = M(), [g, c] = f(!1), s = async () => {
+    c(!0);
     try {
-      await i.post(`${w}/onboard`, { channel_id: e.id, channel_name: e.name }), d();
-    } catch (y) {
-      s(String(y));
+      await r.post(`${x}/onboard`, { channel_id: e.id, channel_name: e.name }), d();
+    } catch (b) {
+      l(String(b));
     } finally {
-      o(!1);
+      c(!1);
     }
   };
-  return /* @__PURE__ */ c("tr", { className: "border-t border-[var(--border)]", "data-testid": `pending-${e.id}`, children: [
-    /* @__PURE__ */ c("td", { className: "py-2 pr-3", children: [
-      /* @__PURE__ */ c("div", { className: "font-medium", children: [
+  return /* @__PURE__ */ o("tr", { className: "border-t border-[var(--border)]", "data-testid": `pending-${e.id}`, children: [
+    /* @__PURE__ */ o("td", { className: "py-2 pr-3", children: [
+      /* @__PURE__ */ o("div", { className: "font-medium", children: [
         "#",
         e.name || e.id
       ] }),
       /* @__PURE__ */ n("div", { className: "text-xs text-muted", children: e.id })
     ] }),
-    /* @__PURE__ */ n("td", { className: "py-2 pr-3 text-sm text-muted", children: /* @__PURE__ */ n("span", { className: "font-mono", children: a.pendingPlan(e.name || e.id, t.workspace_root, t.dedicated_memory) }) }),
-    /* @__PURE__ */ n("td", { className: "py-2", children: /* @__PURE__ */ n(_, { primary: !0, disabled: p, onClick: l, children: p ? a.creating : "Onboard" }) })
+    /* @__PURE__ */ n("td", { className: "py-2 pr-3 text-sm text-muted", children: /* @__PURE__ */ n("span", { className: "font-mono", children: a.pendingPlan(e.name || e.id, i.workspace_root, i.dedicated_memory) }) }),
+    /* @__PURE__ */ n("td", { className: "py-2", children: /* @__PURE__ */ n(_, { primary: !0, disabled: g, onClick: s, children: g ? a.creating : "Onboard" }) })
   ] });
 }
-const Z = { members: !1, maintainers: !1, commands: !1, programs: !1, open_channel: !1, confinement: !1, any: !1 }, L = (e, t) => e && (e.display || e.name) || t;
-function ee({ people: e, onSaved: t, onError: d }) {
-  const s = S(), [i, p] = f(""), [o, l] = f(!1), y = async (m) => {
-    l(!0);
+const ne = { members: !1, maintainers: !1, commands: !1, programs: !1, open_channel: !1, confinement: !1, any: !1 }, P = (e, i) => e && (e.display || e.name) || i;
+function ae({ people: e, onSaved: i, onError: d }) {
+  const l = M(), [r, g] = f(""), [c, s] = f(!1), b = async (m) => {
+    s(!0);
     try {
-      const u = await s.put(`${w}/members`, { members: m.map(({ slack_id: h, name: k }) => ({ slack_id: h, name: k })) });
-      t(u.hot_applied ? a.savedLive : a.savedNeedsRestart);
-    } catch (u) {
-      d(String(u));
+      const p = await l.put(`${x}/members`, { members: m.map(({ slack_id: h, name: k }) => ({ slack_id: h, name: k })) });
+      i(p.hot_applied ? a.savedLive : a.savedNeedsRestart);
+    } catch (p) {
+      d(String(p));
     } finally {
-      l(!1);
+      s(!1);
     }
-  }, g = async () => {
-    const m = i.trim().toUpperCase();
+  }, u = async () => {
+    const m = r.trim().toUpperCase();
     if (m) {
-      l(!0);
+      s(!0);
       try {
-        const u = await s.post(`${w}/resolve-user`, { slack_id: m });
-        p(""), await y([...e.members, { slack_id: u.slack_id, name: u.name }]);
-      } catch (u) {
-        d(String(u)), l(!1);
+        const p = await l.post(`${x}/resolve-user`, { slack_id: m });
+        g(""), await b([...e.members, { slack_id: p.slack_id, name: p.name }]);
+      } catch (p) {
+        d(String(p)), s(!1);
       }
     }
   }, v = (m) => {
-    const u = e.members.find((h) => h.slack_id === m);
-    window.confirm(a.removeMemberConfirm(L(u, m))) && y(e.members.filter((h) => h.slack_id !== m));
+    const p = e.members.find((h) => h.slack_id === m);
+    window.confirm(a.removeMemberConfirm(P(p, m))) && b(e.members.filter((h) => h.slack_id !== m));
   };
-  return /* @__PURE__ */ c(N, { children: [
-    /* @__PURE__ */ n($, { children: a.membersTitle }),
+  return /* @__PURE__ */ o(S, { children: [
+    /* @__PURE__ */ n(I, { children: a.membersTitle }),
     /* @__PURE__ */ n("ul", { className: "text-xs text-muted mb-2 list-disc pl-5 space-y-0.5", children: a.membersHelp.map((m) => /* @__PURE__ */ n("li", { children: m }, m)) }),
-    /* @__PURE__ */ n("table", { className: "w-full text-left text-sm", children: /* @__PURE__ */ c("tbody", { children: [
-      /* @__PURE__ */ c("tr", { className: "border-t border-[var(--border)]", children: [
+    /* @__PURE__ */ n("table", { className: "w-full text-left text-sm", children: /* @__PURE__ */ o("tbody", { children: [
+      /* @__PURE__ */ o("tr", { className: "border-t border-[var(--border)]", children: [
         /* @__PURE__ */ n("td", { className: "py-2 pr-3", children: e.owner.display || e.owner.slack_id }),
         /* @__PURE__ */ n("td", { className: "py-2 pr-3 font-mono text-xs text-muted", children: e.owner.slack_id }),
-        /* @__PURE__ */ n("td", { className: "py-2", children: /* @__PURE__ */ n(H, { variant: "ok", children: a.ownerBadge }) })
+        /* @__PURE__ */ n("td", { className: "py-2", children: /* @__PURE__ */ n(E, { variant: "ok", children: a.ownerBadge }) })
       ] }),
-      e.members.map((m) => /* @__PURE__ */ c("tr", { className: "border-t border-[var(--border)]", "data-testid": `member-${m.slack_id}`, children: [
-        /* @__PURE__ */ n("td", { className: "py-2 pr-3", children: L(m, m.slack_id) }),
+      e.members.map((m) => /* @__PURE__ */ o("tr", { className: "border-t border-[var(--border)]", "data-testid": `member-${m.slack_id}`, children: [
+        /* @__PURE__ */ n("td", { className: "py-2 pr-3", children: P(m, m.slack_id) }),
         /* @__PURE__ */ n("td", { className: "py-2 pr-3 font-mono text-xs text-muted", children: m.slack_id }),
-        /* @__PURE__ */ n("td", { className: "py-2", children: /* @__PURE__ */ n(_, { disabled: o, onClick: () => v(m.slack_id), children: a.remove }) })
+        /* @__PURE__ */ n("td", { className: "py-2", children: /* @__PURE__ */ n(_, { disabled: c, onClick: () => v(m.slack_id), children: a.remove }) })
       ] }, m.slack_id))
     ] }) }),
-    /* @__PURE__ */ c("div", { className: "mt-3 flex gap-2 items-center", children: [
-      /* @__PURE__ */ n(A, { "aria-label": a.addMemberLabel, placeholder: a.addMemberPlaceholder, value: i, onChange: (m) => p(m.target.value) }),
-      /* @__PURE__ */ n(_, { primary: !!i.trim(), disabled: o || !i.trim(), onClick: g, children: o ? a.saving : a.addMember })
+    /* @__PURE__ */ o("div", { className: "mt-3 flex gap-2 items-center", children: [
+      /* @__PURE__ */ n(A, { "aria-label": a.addMemberLabel, placeholder: a.addMemberPlaceholder, value: r, onChange: (m) => g(m.target.value) }),
+      /* @__PURE__ */ n(_, { primary: !!r.trim(), disabled: c || !r.trim(), onClick: u, children: c ? a.saving : a.addMember })
     ] }),
     /* @__PURE__ */ n("p", { className: "text-xs text-muted mt-2", children: a.memberIdHint })
   ] });
 }
-function ne({ ch: e, members: t, catalog: d, caps: s, onSaved: i, onError: p }) {
-  const o = S(), [l, y] = f(!1), [g, v] = f(""), [m, u] = f(!1), h = new Map(t.map((r) => [r.slack_id, r])), k = t.filter((r) => !e.maintainers.includes(r.slack_id)), x = e.commands.length > 0 || e.programs.length > 0, b = async (r) => {
-    y(!0);
+function te({ ch: e, members: i, catalog: d, caps: l, onSaved: r, onError: g }) {
+  const c = M(), [s, b] = f(!1), [u, v] = f(""), [m, p] = f(!1), h = new Map(i.map((t) => [t.slack_id, t])), k = i.filter((t) => !e.maintainers.includes(t.slack_id)), w = e.commands.length > 0 || e.programs.length > 0, y = async (t) => {
+    b(!0);
     try {
-      await o.put(`${w}/maintainers`, { channel_id: e.id, maintainers: r }), i(a.maintainersSaved);
-    } catch (T) {
-      p(String(T));
+      await c.put(`${x}/maintainers`, { channel_id: e.id, maintainers: t }), r(a.maintainersSaved);
+    } catch (N) {
+      g(String(N));
     } finally {
-      y(!1);
+      b(!1);
     }
   };
-  return /* @__PURE__ */ c("div", { className: "border-t border-[var(--border)] py-2", "data-testid": `maint-${e.id}`, children: [
-    /* @__PURE__ */ c("div", { className: "flex flex-wrap items-center gap-x-4 gap-y-2", children: [
-      /* @__PURE__ */ c("div", { className: "min-w-[180px]", children: [
-        /* @__PURE__ */ c("div", { className: "font-medium", children: [
+  return /* @__PURE__ */ o("div", { className: "border-t border-[var(--border)] py-2", "data-testid": `maint-${e.id}`, children: [
+    /* @__PURE__ */ o("div", { className: "flex flex-wrap items-center gap-x-4 gap-y-2", children: [
+      /* @__PURE__ */ o("div", { className: "min-w-[180px]", children: [
+        /* @__PURE__ */ o("div", { className: "font-medium", children: [
           "#",
           e.name || e.id
         ] }),
         /* @__PURE__ */ n("div", { className: "text-xs text-muted font-mono truncate max-w-[260px]", title: e.workspace_dir, children: e.workspace_dir || a.noWorkspace })
       ] }),
-      /* @__PURE__ */ c("div", { className: "flex flex-wrap gap-1 flex-1 min-w-[160px]", children: [
-        e.maintainers.map((r) => /* @__PURE__ */ c("span", { className: "inline-flex items-center gap-1", children: [
-          /* @__PURE__ */ n(H, { variant: "aim", children: L(h.get(r), r) }),
+      /* @__PURE__ */ o("div", { className: "flex flex-wrap gap-1 flex-1 min-w-[160px]", children: [
+        e.maintainers.map((t) => /* @__PURE__ */ o("span", { className: "inline-flex items-center gap-1", children: [
+          /* @__PURE__ */ n(E, { variant: "aim", children: P(h.get(t), t) }),
           /* @__PURE__ */ n(
             "button",
             {
               type: "button",
-              "aria-label": a.removeMaintainer(L(h.get(r), r)),
+              "aria-label": a.removeMaintainer(P(h.get(t), t)),
               className: "text-xs text-muted hover:text-danger",
-              disabled: l,
-              onClick: () => b(e.maintainers.filter((T) => T !== r)),
+              disabled: s,
+              onClick: () => y(e.maintainers.filter((N) => N !== t)),
               children: "✕"
             }
           )
-        ] }, r)),
+        ] }, t)),
         e.maintainers.length === 0 && /* @__PURE__ */ n("span", { className: "text-xs text-muted", children: a.noMaintainer })
       ] }),
-      s.commands && (e.maintainers.length > 0 || x) && /* @__PURE__ */ n(
+      l.commands && (e.maintainers.length > 0 || w) && /* @__PURE__ */ n(
         "button",
         {
           type: "button",
           className: "text-xs text-accent hover:underline",
           "aria-expanded": m,
-          onClick: () => u((r) => !r),
+          onClick: () => p((t) => !t),
           "data-testid": `maint-toggle-${e.id}`,
           children: a.rulesSummary(e.commands.length, e.programs.length, m)
         }
       ),
-      /* @__PURE__ */ c("div", { className: "flex gap-2 items-center", children: [
-        /* @__PURE__ */ c(
+      /* @__PURE__ */ o("div", { className: "flex gap-2 items-center", children: [
+        /* @__PURE__ */ o(
           "select",
           {
             "aria-label": a.addMaintainerLabel(e.name || e.id),
             className: "bg-[var(--bg-input,transparent)] border border-[var(--border)] rounded px-2 py-1 text-sm",
-            value: g,
-            onChange: (r) => v(r.target.value),
-            disabled: l || k.length === 0 || !e.workspace_dir,
+            value: u,
+            onChange: (t) => v(t.target.value),
+            disabled: s || k.length === 0 || !e.workspace_dir,
             children: [
               /* @__PURE__ */ n("option", { value: "", children: k.length ? a.addMaintainer : a.noMoreMembers }),
-              k.map((r) => /* @__PURE__ */ n("option", { value: r.slack_id, children: L(r, r.slack_id) }, r.slack_id))
+              k.map((t) => /* @__PURE__ */ n("option", { value: t.slack_id, children: P(t, t.slack_id) }, t.slack_id))
             ]
           }
         ),
-        g && /* @__PURE__ */ n(_, { primary: !0, disabled: l, onClick: () => {
-          b([...e.maintainers, g]), v("");
+        u && /* @__PURE__ */ n(_, { primary: !0, disabled: s, onClick: () => {
+          y([...e.maintainers, u]), v("");
         }, children: a.add })
       ] })
     ] }),
-    m && s.commands && /* @__PURE__ */ n(ae, { ch: e, catalog: d, caps: s, onSaved: i, onError: p })
+    m && l.commands && /* @__PURE__ */ n(ie, { ch: e, catalog: d, caps: l, onSaved: r, onError: g })
   ] });
 }
-function ae({ ch: e, catalog: t, caps: d, onSaved: s, onError: i }) {
-  const p = S(), [o, l] = f(e.commands), [y, g] = f(!1), v = o.slice().sort().join(",") !== e.commands.slice().sort().join(","), m = (h, k) => l((x) => k ? [...x.filter((b) => b !== h), h] : x.filter((b) => b !== h)), u = async () => {
-    if (!(o.includes("deploy") && !e.commands.includes("deploy") && !window.confirm(a.deployConfirm))) {
-      g(!0);
+function ie({ ch: e, catalog: i, caps: d, onSaved: l, onError: r }) {
+  const g = M(), [c, s] = f(e.commands), [b, u] = f(!1), v = c.slice().sort().join(",") !== e.commands.slice().sort().join(","), m = (h, k) => s((w) => k ? [...w.filter((y) => y !== h), h] : w.filter((y) => y !== h)), p = async () => {
+    if (!(c.includes("deploy") && !e.commands.includes("deploy") && !window.confirm(a.deployConfirm))) {
+      u(!0);
       try {
-        await p.put(`${w}/commands`, { channel_id: e.id, commands: o }), s(a.commandsSaved);
+        await g.put(`${x}/commands`, { channel_id: e.id, commands: c }), l(a.commandsSaved);
       } catch (h) {
-        i(String(h));
+        r(String(h));
       } finally {
-        g(!1);
+        u(!1);
       }
     }
   };
-  return /* @__PURE__ */ c("div", { className: "mt-2 ml-2 pl-3 border-l-2 border-[var(--border)]", "data-testid": `cmds-${e.id}`, children: [
+  return /* @__PURE__ */ o("div", { className: "mt-2 ml-2 pl-3 border-l-2 border-[var(--border)]", "data-testid": `cmds-${e.id}`, children: [
     /* @__PURE__ */ n("div", { className: "text-xs text-muted mb-1", children: a.commandsHelp }),
-    /* @__PURE__ */ n("div", { className: "flex flex-wrap gap-x-4 gap-y-1", children: t.map((h) => /* @__PURE__ */ c("label", { className: "inline-flex items-center gap-1 text-sm", title: h.example, children: [
-      /* @__PURE__ */ n("input", { type: "checkbox", checked: o.includes(h.id), disabled: y, onChange: (k) => m(h.id, k.target.checked) }),
+    /* @__PURE__ */ n("div", { className: "flex flex-wrap gap-x-4 gap-y-1", children: i.map((h) => /* @__PURE__ */ o("label", { className: "inline-flex items-center gap-1 text-sm", title: h.example, children: [
+      /* @__PURE__ */ n("input", { type: "checkbox", checked: c.includes(h.id), disabled: b, onChange: (k) => m(h.id, k.target.checked) }),
       h.label
     ] }, h.id)) }),
-    v && /* @__PURE__ */ n("div", { className: "mt-2", children: /* @__PURE__ */ n(_, { primary: !0, disabled: y, onClick: u, children: y ? a.saving : a.saveCommands }) }),
-    d.programs && /* @__PURE__ */ n(te, { ch: e, onSaved: s, onError: i })
+    v && /* @__PURE__ */ n("div", { className: "mt-2", children: /* @__PURE__ */ n(_, { primary: !0, disabled: b, onClick: p, children: b ? a.saving : a.saveCommands }) }),
+    d.programs && /* @__PURE__ */ n(re, { ch: e, onSaved: l, onError: r })
   ] });
 }
-function te({ ch: e, onSaved: t, onError: d }) {
-  const s = S(), [i, p] = f(""), [o, l] = f(!1), y = async (g) => {
-    l(!0);
+function re({ ch: e, onSaved: i, onError: d }) {
+  const l = M(), [r, g] = f(""), [c, s] = f(!1), b = async (u) => {
+    s(!0);
     try {
-      await s.put(`${w}/programs`, { channel_id: e.id, programs: g }), t(a.programsSaved);
+      await l.put(`${x}/programs`, { channel_id: e.id, programs: u }), i(a.programsSaved);
     } catch (v) {
       d(String(v));
     } finally {
-      l(!1);
+      s(!1);
     }
   };
-  return /* @__PURE__ */ c("div", { className: "mt-3", children: [
+  return /* @__PURE__ */ o("div", { className: "mt-3", children: [
     /* @__PURE__ */ n("div", { className: "text-xs text-muted mb-1", children: a.programsHelp }),
-    /* @__PURE__ */ c("div", { className: "flex flex-wrap gap-2 items-center", children: [
-      e.programs.map((g) => /* @__PURE__ */ c("span", { className: "inline-flex items-center gap-1", children: [
-        /* @__PURE__ */ n(H, { variant: "aim", children: g }),
+    /* @__PURE__ */ o("div", { className: "flex flex-wrap gap-2 items-center", children: [
+      e.programs.map((u) => /* @__PURE__ */ o("span", { className: "inline-flex items-center gap-1", children: [
+        /* @__PURE__ */ n(E, { variant: "aim", children: u }),
         /* @__PURE__ */ n(
           "button",
           {
             type: "button",
-            "aria-label": a.removeProgram(g),
+            "aria-label": a.removeProgram(u),
             className: "text-xs text-muted hover:text-danger",
-            disabled: o,
+            disabled: c,
             onClick: () => {
-              y(e.programs.filter((v) => v !== g));
+              b(e.programs.filter((v) => v !== u));
             },
             children: "✕"
           }
         )
-      ] }, g)),
-      /* @__PURE__ */ n(A, { "aria-label": a.addProgramLabel(e.name || e.id), placeholder: a.programsPlaceholder, className: "max-w-[220px]", value: i, onChange: (g) => p(g.target.value) }),
-      i.trim() && /* @__PURE__ */ n(_, { primary: !0, disabled: o, onClick: () => {
-        const g = i.trim();
-        p(""), y([...e.programs, g]);
+      ] }, u)),
+      /* @__PURE__ */ n(A, { "aria-label": a.addProgramLabel(e.name || e.id), placeholder: a.programsPlaceholder, className: "max-w-[220px]", value: r, onChange: (u) => g(u.target.value) }),
+      r.trim() && /* @__PURE__ */ n(_, { primary: !0, disabled: c, onClick: () => {
+        const u = r.trim();
+        g(""), b([...e.programs, u]);
       }, children: a.add })
     ] })
   ] });
 }
-function re({ people: e, caps: t, onSaved: d, onError: s }) {
-  const i = (o) => o.maintainers.length ? 0 : o.commands.length || o.programs.length ? 1 : 2, p = [...e.channels].sort((o, l) => i(o) - i(l));
-  return /* @__PURE__ */ c(N, { children: [
-    /* @__PURE__ */ n($, { children: a.maintainersTitle }),
-    /* @__PURE__ */ n("ul", { className: "text-xs text-muted mb-2 list-disc pl-5 space-y-0.5", children: (t.confinement ? a.maintainersHelpConfined : a.maintainersHelp).map((o) => /* @__PURE__ */ n("li", { children: o }, o)) }),
-    /* @__PURE__ */ n("div", { className: "text-sm", children: p.map((o) => /* @__PURE__ */ n(
-      ne,
+function le({ people: e, caps: i, onSaved: d, onError: l }) {
+  const r = (c) => c.maintainers.length ? 0 : c.commands.length || c.programs.length ? 1 : 2, g = [...e.channels].sort((c, s) => r(c) - r(s));
+  return /* @__PURE__ */ o(S, { children: [
+    /* @__PURE__ */ n(I, { children: a.maintainersTitle }),
+    /* @__PURE__ */ n("ul", { className: "text-xs text-muted mb-2 list-disc pl-5 space-y-0.5", children: (i.confinement ? a.maintainersHelpConfined : a.maintainersHelp).map((c) => /* @__PURE__ */ n("li", { children: c }, c)) }),
+    /* @__PURE__ */ n("div", { className: "text-sm", children: g.map((c) => /* @__PURE__ */ n(
+      te,
       {
-        ch: o,
+        ch: c,
         members: e.members,
         catalog: e.command_catalog,
-        caps: t,
+        caps: i,
         onSaved: d,
-        onError: s
+        onError: l
       },
-      `${o.id}:${o.maintainers.join(",")}:${o.commands.join(",")}:${o.programs.join(",")}`
+      `${c.id}:${c.maintainers.join(",")}:${c.commands.join(",")}:${c.programs.join(",")}`
     )) }),
     /* @__PURE__ */ n("p", { className: "text-xs text-muted mt-2 font-mono", children: e.roles_path })
   ] });
 }
-function ie({ settings: e, onSaved: t, onError: d }) {
-  const s = S(), [i, p] = f(e);
-  B(() => p(e), [e]);
-  const o = async () => {
+function oe({ row: e, onSaved: i, onError: d }) {
+  const l = M(), [r, g] = f(e.autocontinue ?? W), [c, s] = f(String((e.autocontinue ?? W).idle_minutes)), [b, u] = f(String((e.autocontinue ?? W).daily_cap)), [v, m] = f(!1), p = e.name || e.id, h = (t) => {
+    g(t), s(String(t.idle_minutes)), u(String(t.daily_cap));
+  }, k = async (t) => {
+    const N = r;
+    h({ ...r, ...t }), m(!0);
     try {
-      await s.put(`${w}/settings`, i), t();
-    } catch (l) {
-      d(String(l));
+      const $ = await l.put(`${x}/autocontinue`, { channel_id: e.id, autocontinue: t });
+      h($.autocontinue), i(a.autoSaved(p));
+    } catch ($) {
+      h(N), d(String($));
+    } finally {
+      m(!1);
+    }
+  }, w = (t, N, $, O) => {
+    const C = Number(N);
+    if (N.trim() === "" || !Number.isFinite(C)) {
+      h(r);
+      return;
+    }
+    const L = J(C, $, O);
+    if (L === r[t]) {
+      h(r);
+      return;
+    }
+    k({ [t]: L });
+  }, y = [["stall", a.autoStall], ["pipeline", a.autoPipeline], ["choice", a.autoChoice]];
+  return /* @__PURE__ */ o("div", { className: "border-t border-[var(--border)] py-2", "data-testid": `auto-${e.id}`, children: [
+    /* @__PURE__ */ o("div", { className: "flex flex-wrap items-center gap-x-4 gap-y-2", children: [
+      /* @__PURE__ */ o("div", { className: "min-w-[180px] font-medium", children: [
+        "#",
+        p
+      ] }),
+      /* @__PURE__ */ n(T, { checked: r.enabled, onChange: (t) => {
+        v || k({ enabled: t });
+      }, label: a.autoMasterAria(p) }),
+      r.enabled && /* @__PURE__ */ o(X, { children: [
+        y.map(([t, N]) => /* @__PURE__ */ o("label", { className: "inline-flex items-center gap-1 text-sm", children: [
+          /* @__PURE__ */ n("input", { type: "checkbox", checked: r[t], disabled: v, onChange: ($) => {
+            k({ [t]: $.target.checked });
+          } }),
+          N
+        ] }, t)),
+        /* @__PURE__ */ o("label", { className: "inline-flex items-center gap-1 text-sm", children: [
+          a.autoIdle,
+          /* @__PURE__ */ n(
+            A,
+            {
+              type: "number",
+              min: 5,
+              max: 240,
+              className: "w-[80px]",
+              "aria-label": a.autoIdleAria(p),
+              value: c,
+              disabled: v,
+              onChange: (t) => s(t.target.value),
+              onBlur: () => w("idle_minutes", c, 5, 240),
+              onKeyDown: (t) => {
+                t.key === "Enter" && w("idle_minutes", c, 5, 240);
+              }
+            }
+          )
+        ] }),
+        /* @__PURE__ */ o("label", { className: "inline-flex items-center gap-1 text-sm", children: [
+          a.autoCap,
+          /* @__PURE__ */ n(
+            A,
+            {
+              type: "number",
+              min: 1,
+              max: 10,
+              className: "w-[70px]",
+              "aria-label": a.autoCapAria(p),
+              value: b,
+              disabled: v,
+              onChange: (t) => u(t.target.value),
+              onBlur: () => w("daily_cap", b, 1, 10),
+              onKeyDown: (t) => {
+                t.key === "Enter" && w("daily_cap", b, 1, 10);
+              }
+            }
+          )
+        ] })
+      ] })
+    ] }),
+    r.enabled && r.choice && /* @__PURE__ */ n("p", { className: "text-xs text-warn mt-1", role: "note", children: a.autoChoiceWarn })
+  ] });
+}
+function ce({ rows: e, onSaved: i, onError: d }) {
+  return e.length === 0 ? null : /* @__PURE__ */ o(S, { children: [
+    /* @__PURE__ */ n(I, { children: a.autoTitle }),
+    /* @__PURE__ */ n("ul", { className: "text-xs text-muted mb-2 list-disc pl-5 space-y-0.5", children: a.autoHelp.map((l) => /* @__PURE__ */ n("li", { children: l }, l)) }),
+    /* @__PURE__ */ n("div", { className: "text-sm", children: e.map((l) => /* @__PURE__ */ n(oe, { row: l, onSaved: i, onError: d }, l.id)) })
+  ] });
+}
+function se({ settings: e, onSaved: i, onError: d }) {
+  const l = M(), [r, g] = f(e);
+  q(() => g(e), [e]);
+  const c = async () => {
+    try {
+      await l.put(`${x}/settings`, r), i();
+    } catch (s) {
+      d(String(s));
     }
   };
-  return /* @__PURE__ */ c(N, { children: [
-    /* @__PURE__ */ n($, { children: a.settingsTitle }),
-    /* @__PURE__ */ c("div", { className: "grid gap-3 text-sm grid-cols-[180px_1fr] items-center", children: [
+  return /* @__PURE__ */ o(S, { children: [
+    /* @__PURE__ */ n(I, { children: a.settingsTitle }),
+    /* @__PURE__ */ o("div", { className: "grid gap-3 text-sm grid-cols-[180px_1fr] items-center", children: [
       /* @__PURE__ */ n("label", { htmlFor: "co-mode", children: a.detectMode }),
-      /* @__PURE__ */ n(D, { label: a.detectMode, value: i.mode, options: ["auto", "notify", "off"], onChange: (l) => p({ ...i, mode: l }) }),
+      /* @__PURE__ */ n(R, { label: a.detectMode, value: r.mode, options: ["auto", "notify", "off"], onChange: (s) => g({ ...r, mode: s }) }),
       /* @__PURE__ */ n("label", { htmlFor: "co-root", children: a.workspaceRoot }),
-      /* @__PURE__ */ n(A, { id: "co-root", value: i.workspace_root, onChange: (l) => p({ ...i, workspace_root: l.target.value }) }),
+      /* @__PURE__ */ n(A, { id: "co-root", value: r.workspace_root, onChange: (s) => g({ ...r, workspace_root: s.target.value }) }),
       /* @__PURE__ */ n("span", { children: a.defaultActivation }),
-      /* @__PURE__ */ n(D, { label: a.defaultActivation, value: i.activation, options: W, onChange: (l) => p({ ...i, activation: l }) }),
+      /* @__PURE__ */ n(R, { label: a.defaultActivation, value: r.activation, options: F, onChange: (s) => g({ ...r, activation: s }) }),
       /* @__PURE__ */ n("span", { children: a.defaultFollow }),
-      /* @__PURE__ */ n(M, { checked: i.thread_follow, onChange: (l) => p({ ...i, thread_follow: l }), label: a.defaultFollow }),
+      /* @__PURE__ */ n(T, { checked: r.thread_follow, onChange: (s) => g({ ...r, thread_follow: s }), label: a.defaultFollow }),
       /* @__PURE__ */ n("span", { children: a.ownerMember }),
-      /* @__PURE__ */ n(M, { checked: i.require_owner_member, onChange: (l) => p({ ...i, require_owner_member: l }), label: a.ownerMember }),
+      /* @__PURE__ */ n(T, { checked: r.require_owner_member, onChange: (s) => g({ ...r, require_owner_member: s }), label: a.ownerMember }),
       /* @__PURE__ */ n("span", { children: a.dedicatedMemory }),
-      /* @__PURE__ */ n(M, { checked: i.dedicated_memory, onChange: (l) => p({ ...i, dedicated_memory: l }), label: a.dedicatedMemory }),
+      /* @__PURE__ */ n(T, { checked: r.dedicated_memory, onChange: (s) => g({ ...r, dedicated_memory: s }), label: a.dedicatedMemory }),
       /* @__PURE__ */ n("span", { children: a.repoWatch }),
-      /* @__PURE__ */ n(M, { checked: i.repo_watch, onChange: (l) => p({ ...i, repo_watch: l }), label: a.repoWatch }),
+      /* @__PURE__ */ n(T, { checked: r.repo_watch, onChange: (s) => g({ ...r, repo_watch: s }), label: a.repoWatch }),
       /* @__PURE__ */ n("label", { htmlFor: "co-watch", children: a.repoWatchSecs }),
-      /* @__PURE__ */ n(A, { id: "co-watch", type: "number", min: 600, max: 86400, value: i.repo_watch_secs, onChange: (l) => p({ ...i, repo_watch_secs: Number(l.target.value) }) }),
+      /* @__PURE__ */ n(A, { id: "co-watch", type: "number", min: 600, max: 86400, value: r.repo_watch_secs, onChange: (s) => g({ ...r, repo_watch_secs: Number(s.target.value) }) }),
       /* @__PURE__ */ n("label", { htmlFor: "co-poll", children: a.pollSecs }),
-      /* @__PURE__ */ n(A, { id: "co-poll", type: "number", min: 60, max: 3600, value: i.poll_secs, onChange: (l) => p({ ...i, poll_secs: Number(l.target.value) }) })
+      /* @__PURE__ */ n(A, { id: "co-poll", type: "number", min: 60, max: 3600, value: r.poll_secs, onChange: (s) => g({ ...r, poll_secs: Number(s.target.value) }) })
     ] }),
-    /* @__PURE__ */ n("div", { className: "mt-3", children: /* @__PURE__ */ n(_, { primary: !0, onClick: o, children: a.saveSettings }) }),
+    /* @__PURE__ */ n("div", { className: "mt-3", children: /* @__PURE__ */ n(_, { primary: !0, onClick: c, children: a.saveSettings }) }),
     /* @__PURE__ */ n("p", { className: "text-xs text-muted mt-2", children: a.modeHelp })
   ] });
 }
-function de() {
-  const e = S(), [t, d] = f(null), [s, i] = f(null), [p, o] = f(""), [l, y] = f(""), g = q(() => {
-    o(""), e.get(`${w}/channels`).then(d).catch((r) => o(String(r))), e.get(`${w}/people`).then(i).catch((r) => o(String(r)));
+function ue() {
+  const e = M(), [i, d] = f(null), [l, r] = f(null), [g, c] = f(""), [s, b] = f(""), u = V(() => {
+    c(""), e.get(`${x}/channels`).then(d).catch((t) => c(String(t))), e.get(`${x}/people`).then(r).catch((t) => c(String(t)));
   }, []);
-  B(() => {
-    g();
-  }, [g]);
-  const v = (r) => {
-    y(r), g();
-  }, m = (t == null ? void 0 : t.channels.filter((r) => r.configured)) ?? [], u = (t == null ? void 0 : t.channels.filter((r) => !r.configured && r.bot_member && !r.id.startsWith("D"))) ?? [], h = (s == null ? void 0 : s.capabilities) ?? Z, k = new Set(((s == null ? void 0 : s.channels) ?? []).filter((r) => r.open).map((r) => r.id)), x = new Set(((s == null ? void 0 : s.channels) ?? []).filter((r) => r.maintainers.length > 0).map((r) => r.id)), b = t == null ? void 0 : t.backends;
-  return /* @__PURE__ */ c(F, { children: [
-    /* @__PURE__ */ n(G, { title: "Slack Channels Onboard", subtitle: a.subtitle, actions: /* @__PURE__ */ n(_, { onClick: g, children: a.refresh }) }),
-    /* @__PURE__ */ c("div", { className: "px-6 pb-8 overflow-y-auto flex-1 min-h-0 space-y-4", children: [
-      p && /* @__PURE__ */ n(N, { children: /* @__PURE__ */ n("div", { role: "alert", className: "text-danger text-sm", children: p }) }),
-      l && /* @__PURE__ */ n(N, { children: /* @__PURE__ */ n("div", { role: "status", className: "text-sm", children: l }) }),
-      (t == null ? void 0 : t.slack_error) && /* @__PURE__ */ n(N, { children: /* @__PURE__ */ c("div", { role: "alert", className: "text-warn text-sm", children: [
+  q(() => {
+    u();
+  }, [u]);
+  const v = (t) => {
+    b(t), u();
+  }, m = (i == null ? void 0 : i.channels.filter((t) => t.configured)) ?? [], p = (i == null ? void 0 : i.channels.filter((t) => !t.configured && t.bot_member && !t.id.startsWith("D"))) ?? [], h = (l == null ? void 0 : l.capabilities) ?? ne, k = new Set(((l == null ? void 0 : l.channels) ?? []).filter((t) => t.open).map((t) => t.id)), w = new Set(((l == null ? void 0 : l.channels) ?? []).filter((t) => t.maintainers.length > 0).map((t) => t.id)), y = i == null ? void 0 : i.backends;
+  return /* @__PURE__ */ o(X, { children: [
+    /* @__PURE__ */ n(G, { title: "Slack Channels Onboard", subtitle: a.subtitle, actions: /* @__PURE__ */ n(_, { onClick: u, children: a.refresh }) }),
+    /* @__PURE__ */ o("div", { className: "px-6 pb-8 overflow-y-auto flex-1 min-h-0 space-y-4", children: [
+      g && /* @__PURE__ */ n(S, { children: /* @__PURE__ */ n("div", { role: "alert", className: "text-danger text-sm", children: g }) }),
+      s && /* @__PURE__ */ n(S, { children: /* @__PURE__ */ n("div", { role: "status", className: "text-sm", children: s }) }),
+      (i == null ? void 0 : i.slack_error) && /* @__PURE__ */ n(S, { children: /* @__PURE__ */ o("div", { role: "alert", className: "text-warn text-sm", children: [
         a.slackError,
-        t.slack_error
+        i.slack_error
       ] }) }),
-      (s == null ? void 0 : s.roles_error) && /* @__PURE__ */ n(N, { children: /* @__PURE__ */ c("div", { role: "alert", className: "text-danger text-sm", children: [
+      (l == null ? void 0 : l.roles_error) && /* @__PURE__ */ n(S, { children: /* @__PURE__ */ o("div", { role: "alert", className: "text-danger text-sm", children: [
         a.rolesError,
-        s.roles_error
+        l.roles_error
       ] }) }),
-      /* @__PURE__ */ c("div", { className: "grid gap-3.5 grid-cols-[repeat(auto-fit,minmax(150px,1fr))]", children: [
-        /* @__PURE__ */ n(I, { label: a.statConfigured, value: t ? m.length : null, accent: !0 }),
-        /* @__PURE__ */ n(I, { label: a.statPending, value: t ? u.length : null }),
-        h.open_channel && /* @__PURE__ */ n(I, { label: a.statOpen, value: s ? k.size : null }),
-        /* @__PURE__ */ n(I, { label: a.statMode, value: t ? t.settings.mode : null })
+      /* @__PURE__ */ o("div", { className: "grid gap-3.5 grid-cols-[repeat(auto-fit,minmax(150px,1fr))]", children: [
+        /* @__PURE__ */ n(H, { label: a.statConfigured, value: i ? m.length : null, accent: !0 }),
+        /* @__PURE__ */ n(H, { label: a.statPending, value: i ? p.length : null }),
+        h.open_channel && /* @__PURE__ */ n(H, { label: a.statOpen, value: l ? k.size : null }),
+        /* @__PURE__ */ n(H, { label: a.statMode, value: i ? i.settings.mode : null })
       ] }),
-      /* @__PURE__ */ c(N, { children: [
-        /* @__PURE__ */ n($, { children: a.pendingTitle }),
-        t && u.length === 0 ? /* @__PURE__ */ n(j, { icon: "✓", title: a.pendingEmptyTitle, subtitle: a.pendingEmptySub }) : /* @__PURE__ */ n("table", { className: "w-full text-left", children: /* @__PURE__ */ n("tbody", { children: u.map((r) => t && /* @__PURE__ */ n(Q, { row: r, settings: t.settings, onDone: g, onError: o }, r.id)) }) })
+      /* @__PURE__ */ o(S, { children: [
+        /* @__PURE__ */ n(I, { children: a.pendingTitle }),
+        i && p.length === 0 ? /* @__PURE__ */ n(j, { icon: "✓", title: a.pendingEmptyTitle, subtitle: a.pendingEmptySub }) : /* @__PURE__ */ n("table", { className: "w-full text-left", children: /* @__PURE__ */ n("tbody", { children: p.map((t) => i && /* @__PURE__ */ n(ee, { row: t, settings: i.settings, onDone: u, onError: c }, t.id)) }) })
       ] }),
-      /* @__PURE__ */ c(N, { children: [
-        /* @__PURE__ */ n($, { children: a.configuredTitle }),
+      /* @__PURE__ */ o(S, { children: [
+        /* @__PURE__ */ n(I, { children: a.configuredTitle }),
         h.open_channel && /* @__PURE__ */ n("p", { className: "text-xs text-muted mb-2", children: a.openHelp }),
-        (b == null ? void 0 : b.supported) && /* @__PURE__ */ n("p", { className: "text-xs text-muted mb-2", children: a.backendHelp(b.refuses) }),
-        b && !b.supported && /* @__PURE__ */ c("p", { className: "text-xs text-muted mb-2", children: [
+        (y == null ? void 0 : y.supported) && /* @__PURE__ */ n("p", { className: "text-xs text-muted mb-2", children: a.backendHelp(y.refuses) }),
+        y && !y.supported && /* @__PURE__ */ o("p", { className: "text-xs text-muted mb-2", children: [
           a.backendUnsupported,
           " ",
-          /* @__PURE__ */ n("a", { href: R, target: "_blank", rel: "noreferrer", className: "underline", children: a.patchesLink })
+          /* @__PURE__ */ n("a", { href: K, target: "_blank", rel: "noreferrer", className: "underline", children: a.patchesLink })
         ] }),
-        /* @__PURE__ */ c("table", { className: "w-full text-left text-sm", children: [
-          /* @__PURE__ */ n("thead", { children: /* @__PURE__ */ c("tr", { className: "text-xs text-muted", children: [
+        /* @__PURE__ */ o("table", { className: "w-full text-left text-sm", children: [
+          /* @__PURE__ */ n("thead", { children: /* @__PURE__ */ o("tr", { className: "text-xs text-muted", children: [
             /* @__PURE__ */ n("th", { className: "pb-2 pr-3", children: a.colChannel }),
             /* @__PURE__ */ n("th", { className: "pb-2 pr-3", children: a.colAgent }),
-            (b == null ? void 0 : b.supported) && /* @__PURE__ */ n("th", { className: "pb-2 pr-3", children: a.colBackend }),
+            (y == null ? void 0 : y.supported) && /* @__PURE__ */ n("th", { className: "pb-2 pr-3", children: a.colBackend }),
             /* @__PURE__ */ n("th", { className: "pb-2 pr-3", children: a.colWorkspace }),
             /* @__PURE__ */ n("th", { className: "pb-2 pr-3", children: a.colActivation }),
             /* @__PURE__ */ n("th", { className: "pb-2 pr-3", children: a.colFollow }),
             h.open_channel && /* @__PURE__ */ n("th", { className: "pb-2 pr-3", children: a.colOpen }),
             /* @__PURE__ */ n("th", { className: "pb-2" })
           ] }) }),
-          /* @__PURE__ */ n("tbody", { children: m.map((r) => /* @__PURE__ */ n(
-            J,
+          /* @__PURE__ */ n("tbody", { children: m.map((t) => /* @__PURE__ */ n(
+            Z,
             {
-              row: r,
-              open: k.has(r.id),
+              row: t,
+              open: k.has(t.id),
               canOpen: h.open_channel,
-              backends: b,
-              hasMaintainers: x.has(r.id),
-              onSaved: g,
+              backends: y,
+              hasMaintainers: w.has(t.id),
+              onSaved: u,
               onNotice: v,
-              onError: o
+              onError: c
             },
-            `${r.id}:${r.workspace_dir}:${r.activation}:${r.thread_follow}:${k.has(r.id)}:${r.acp_backend ?? P}`
+            `${t.id}:${t.workspace_dir}:${t.activation}:${t.thread_follow}:${k.has(t.id)}:${t.acp_backend ?? D}`
           )) })
         ] })
       ] }),
-      s && !h.any && /* @__PURE__ */ c(N, { children: [
-        /* @__PURE__ */ n($, { children: a.peopleUnsupportedTitle }),
+      /* @__PURE__ */ n(ce, { rows: m, onSaved: b, onError: c }),
+      l && !h.any && /* @__PURE__ */ o(S, { children: [
+        /* @__PURE__ */ n(I, { children: a.peopleUnsupportedTitle }),
         /* @__PURE__ */ n("p", { className: "text-sm text-muted", children: a.peopleUnsupported }),
-        /* @__PURE__ */ n("p", { className: "text-sm mt-2", children: /* @__PURE__ */ n("a", { href: R, target: "_blank", rel: "noreferrer", className: "underline", children: a.patchesLink }) })
+        /* @__PURE__ */ n("p", { className: "text-sm mt-2", children: /* @__PURE__ */ n("a", { href: K, target: "_blank", rel: "noreferrer", className: "underline", children: a.patchesLink }) })
       ] }),
-      s && h.members && /* @__PURE__ */ n(ee, { people: s, onSaved: v, onError: o }),
-      s && h.maintainers && /* @__PURE__ */ n(re, { people: s, caps: h, onSaved: v, onError: o }),
-      t && /* @__PURE__ */ n(ie, { settings: t.settings, onSaved: g, onError: o })
+      l && h.members && /* @__PURE__ */ n(ae, { people: l, onSaved: v, onError: c }),
+      l && h.maintainers && /* @__PURE__ */ n(le, { people: l, caps: h, onSaved: v, onError: c }),
+      i && /* @__PURE__ */ n(se, { settings: i.settings, onSaved: u, onError: c })
     ] })
   ] });
 }
 export {
-  de as default
+  ue as default
 };

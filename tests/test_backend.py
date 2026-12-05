@@ -93,7 +93,13 @@ def test_channel_rows_join():
     rows = {r["id"]: r for r in core.channel_rows(cfg, [{"id": "C2", "name": "two"}])}
     assert rows["C1"]["configured"] and not rows["C1"]["bot_member"]
     assert rows["C1"]["workspace_dir"] == "/srv/a" and rows["C1"]["memory_store"] == "m-a"
-    assert rows["C2"] == {"id": "C2", "name": "two", "bot_member": True, "configured": False}
+    assert rows["C2"] == {
+        "id": "C2",
+        "name": "two",
+        "bot_member": True,
+        "configured": False,
+        "autocontinue": core.DEFAULT_AUTOCONTINUE,
+    }
 
 
 def test_mutators():

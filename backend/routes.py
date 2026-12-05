@@ -7,6 +7,7 @@ user nor an app token may drive it.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 
@@ -62,9 +63,14 @@ async def get_channels(request: web.Request, ctx: Any) -> web.Response:
         bot, slack_error = [], str(exc)
     cfg = gateway_ops.config_dict()
     backends = await gateway_ops.backend_support()
+    try:
+        autocontinue = await asyncio.to_thread(gateway_ops.read_autocontinue)
+    except Exception:  # noqa: BLE001 - a corrupt policy file must not hide the page
+        logger.warning("slack-channels-onboard: autocontinue file unreadable", exc_info=True)
+        autocontinue = {}
     return web.json_response(
         {
-            "channels": core.channel_rows(cfg, bot),
+            "channels": core.channel_rows(cfg, bot, autocontinue),
             "backends": backends,
             "agents": sorted((cfg.get("agents") or {}).keys()),
             "settings": load_settings(ctx),
@@ -281,6 +287,24 @@ async def put_programs(request: web.Request, ctx: Any) -> web.Response:
         return _err(f"programs update failed: {exc}", 500)
 
 
+async def put_autocontinue(request: web.Request, ctx: Any) -> web.Response:
+    denied = await _owner(request, "autocontinue")
+    if denied is not None:
+        return denied
+    body = await _body(request)
+    try:
+        return web.json_response(
+            await gateway_ops.update_autocontinue(
+                str(body.get("channel_id", "")).strip(), body.get("autocontinue")
+            )
+        )
+    except ValueError as exc:
+        return _err(str(exc))
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("slack-channels-onboard: autocontinue update failed")
+        return _err(f"autocontinue update failed: {exc}", 500)
+
+
 async def put_backend(request: web.Request, ctx: Any) -> web.Response:
     denied = await _owner(request, "backend")
     if denied is not None:
@@ -325,6 +349,7 @@ def register_routes(ctx: Any) -> list:
         AppRoute(method="PUT", path="/open", handler=put_open),
         AppRoute(method="PUT", path="/programs", handler=put_programs),
         AppRoute(method="PUT", path="/backend", handler=put_backend),
+        AppRoute(method="PUT", path="/autocontinue", handler=put_autocontinue),
         AppRoute(method="GET", path="/channels", handler=get_channels),
         AppRoute(method="POST", path="/onboard", handler=post_onboard),
         AppRoute(method="POST", path="/reconfigure", handler=post_reconfigure),
