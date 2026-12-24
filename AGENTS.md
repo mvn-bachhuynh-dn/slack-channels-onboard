@@ -23,7 +23,8 @@ proposed in kirodotdev/KiroCrew#22664) tracks `release`. That is the promise mad
 to the upstream reviewers: a push to this repo never reaches store users on its
 own. So:
 
-1. Work on a feature branch, PR into `main`, merge, delete the branch.
+1. Work on a feature branch and open a PR into `main`. Merge after the owner
+   approves, then delete the branch.
 2. Do not touch `release` as part of a feature. Advancing it is a separate step:
    ask for an upstream review of the exact `main` commit, and only after it is
    approved run `git push origin <reviewed-sha>:release` (fast-forward; never
@@ -40,8 +41,9 @@ Bump `version` in `app.json` (semver) in the PR that changes behaviour.
 
 ## Gateway compatibility
 
-- Stock Kiro Crew is owner-only on Slack and has no per-agent backend. Every
-  feature that depends on a gateway capability is detected at runtime
+- Stock Kiro Crew is owner-only on Slack, and releases before 0.12.0 have no
+  per-agent backend. Every feature that depends on a gateway capability is
+  detected at runtime
   (`access_capabilities()`, `backend_support()` in `backend/gateway_ops.py`),
   never assumed from a version. A missing capability hides the UI and makes the
   route refuse; it must never write config the gateway would ignore or drop.
@@ -51,26 +53,39 @@ Bump `version` in `app.json` (semver) in the PR that changes behaviour.
 
 ## Gateway patches
 
-`gateway-patches/` holds the patch sets for the installed `kiro_crew` package
-that the optional features need (members, maintainers, open channels,
-confinement, per-agent backend). They are copies of the owner's local sets,
-published so users can decide for themselves.
+`gateway-patches/` holds patch sets for the installed `kiro_crew` package. Set B
+is needed for the app's core purpose on 0.9.0 to 0.11.1; the other sets add
+optional features or fix gateway bugs. `gateway-patches/README.md` maps each
+feature to its sets. They are copies of the owner's local sets, published so
+users can decide for themselves.
 
 - Never add personal data: no real Slack ids, channel or person names, home
   paths, hostnames or domains, in code or comments. Scan before committing.
 - Keep each set idempotent, anchor-checked, with a header that says what it
   changes, why, the upstream issue/PR, and how to roll back.
 - Every script honours `KC_SITE_OVERRIDE`; prove a change by running
-  `apply.sh` against a pristine tree of the targeted tag
-  (`git archive v0.9.0 src/kiro_crew` from kirodotdev/KiroCrew).
+  `apply.sh` twice against a pristine tree of each version in the `kirocrew`
+  matrix of `.github/workflows/ci.yml` (`git archive <tag> src/kiro_crew` from
+  kirodotdev/KiroCrew).
 - When a set changes, update `gateway-patches/README.md` (feature map, upstream
   status, tested version) in the same PR.
+
+## Working and acceptance rules
+
+- Test the part you changed: `python -m pytest tests/test_backend.py -q` (use the matching file). Full suite: the commands under "Before you open a PR".
+- Run the tests for the changed part once, and the full suite once at the end. Rerun a passing test only if the code it covers has changed since. This limit applies to test code only; proving a patch set against a pristine tree is still required.
+- Work is done when the backend tests pass, `ui/dist` matches a fresh build if `ui/src` changed, and the change does what the issue or request asks. The report states the commands run, their results and anything left unchecked.
+- Sensitive areas (paths are examples; other code that does the same job is sensitive too): who may use the bot and config writes (`backend/core.py`, `backend/gateway_ops.py`, `backend/routes.py`), code that runs in the gateway process (`backend/hooks.py`), cron scripts that read threads and ask the gateway to wake them (`backend/stall_watch.py`) or read GitHub repositories (`backend/repo_watch.py`), CI (`.github/workflows/`), and everything in `gateway-patches/`. For these, and for bugs that are hard to reproduce, get an independent check from a session with a clean context. Do not use the test limit to skip checks.
+- Stay within the assigned scope. List other work worth doing at the end of the report.
+- For a small, reversible choice, pick a sensible option and say which one. Still ask the owner before merging, advancing `release`, updating the app on a live gateway or restarting that gateway.
+- Treat another agent's opinion as a claim to check. Do not stop work because of an objection that has no evidence.
+- Accept visible changes from real screenshots of the dashboard page. Zoom in on the details and use the feature as a user would.
 
 ## Before you open a PR
 
 ```bash
 python -m pytest tests -q                       # backend tests
-cd ui && npm install && npm run build && rm -rf node_modules && cd ..   # ui/dist is committed
+cd ui && npm ci && npm run build && rm -rf node_modules && cd ..   # ui/dist is committed
 ```
 
 UI strings live in `ui/src/i18n.ts` (English default, Vietnamese overrides);

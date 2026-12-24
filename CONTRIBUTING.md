@@ -61,8 +61,9 @@ control, so they get extra scrutiny:
 
 - keep each set idempotent and anchor-checked, with a header that says what it
   changes, why, the upstream issue or PR, and how to roll it back;
-- prove it with `apply.sh` against a pristine tree of the targeted tag
-  (`git archive v0.9.0 src/kiro_crew` from kirodotdev/KiroCrew);
+- prove it by running `apply.sh` twice against a pristine tree of each version in
+  the `kirocrew` matrix of `.github/workflows/ci.yml`
+  (`git archive <tag> src/kiro_crew` from kirodotdev/KiroCrew);
 - update `gateway-patches/README.md` in the same pull request.
 
 ## License
